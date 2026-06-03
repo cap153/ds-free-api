@@ -1,6 +1,6 @@
 //! Gemini StreamGenerate HTTP 客户端
 
-use std::io::{BufRead, BufReader};
+
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
@@ -247,74 +247,4 @@ pub(crate) fn send_request(
     }
 
     Ok(clean_text(&last_text))
-}
-
-/// 发送流式请求到 Gemini，通过通道发送文本增量
-pub(crate) fn send_request_stream(
-    prompt: &str,
-    cfg: &GeminiModelConfig,
-    proxy_url: Option<&str>,
-    timeout_secs: u64,
-    tx: tokio::sync::mpsc::UnboundedSender<Result<String, OpenAIAdapterError>>,
-) {
-    let body = build_body(prompt, cfg);
-    let url = build_url();
-    let agent = build_agent(proxy_url, timeout_secs);
-    let request = build_request(&agent, &url);
-
-    let response = match request.send(body) {
-        Ok(r) => r,
-        Err(e) => {
-            let _ = tx.send(Err(OpenAIAdapterError::ProviderError(format!(
-                "Gemini stream request failed: {}",
-                e
-            ))));
-            return;
-        }
-    };
-
-    let status = response.status().as_u16();
-    if status != 200 {
-        let body_text = fetch_body(response).unwrap_or_else(|_| "<body unreadable>".to_string());
-        let _ = tx.send(Err(OpenAIAdapterError::ProviderError(format!(
-            "Gemini returned HTTP {}: {}",
-            status,
-            &body_text[..body_text.len().min(200)]
-        ))));
-        return;
-    }
-
-    let body = response.into_body();
-    let reader = BufReader::new(body.into_reader());
-    let mut prev_text = String::new();
-
-    for line_result in reader.lines() {
-        let line = match line_result {
-            Ok(l) => l,
-            Err(e) => {
-                let _ = tx.send(Err(OpenAIAdapterError::ProviderError(format!(
-                    "Gemini read error: {}",
-                    e
-                ))));
-                return;
-            }
-        };
-
-        let trimmed = line.trim_end();
-        if trimmed.is_empty() {
-            continue;
-        }
-
-        for t in extract_texts_from_line(trimmed) {
-            if t.len() > prev_text.len() {
-                let delta = clean_text(&t[prev_text.len()..]);
-                if !delta.is_empty()
-                    && tx.send(Ok(delta)).is_err()
-                {
-                    return;
-                }
-                prev_text = t;
-            }
-        }
-    }
 }

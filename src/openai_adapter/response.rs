@@ -5,7 +5,7 @@
 //! - obfuscation 在最终 SSE 序列化阶段动态注入
 
 mod converter;
-mod tool_parser;
+pub(crate) mod tool_parser;
 
 pub(crate) use tool_parser::{TOOL_CALL_END, TOOL_CALL_START, TagConfig};
 
