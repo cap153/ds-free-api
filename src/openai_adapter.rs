@@ -5,6 +5,7 @@
 //!
 //! 对外暴露最小接口：OpenAIAdapter, OpenAIAdapterError
 
+use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -12,7 +13,8 @@ use bytes::Bytes;
 use futures::Stream;
 
 use ds_core::{AccountConfig, CoreError, DsCore, DsCoreConfig};
-use std::collections::HashMap;
+
+use crate::gemini_adapter::GeminiAdapter;
 
 mod models;
 pub(crate) mod request;
@@ -44,6 +46,7 @@ pub struct ChatResult<T> {
 /// OpenAI 适配器
 pub struct OpenAIAdapter {
     ds_core: Arc<DsCore>,
+    gemini_adapter: GeminiAdapter,
     model_types: tokio::sync::RwLock<Vec<String>>,
     model_registry: tokio::sync::RwLock<HashMap<String, String>>,
     model_aliases: tokio::sync::RwLock<Vec<String>>,
@@ -84,8 +87,11 @@ impl OpenAIAdapter {
         // 预初始化 tiktoken BPE（避免每次请求重建词表）
         let bpe = tiktoken_rs::cl100k_base().ok().map(Arc::new);
 
+        let gemini_adapter = GeminiAdapter::new(config.proxy.url.clone());
+
         Ok(Self {
             ds_core,
+            gemini_adapter,
             model_types: tokio::sync::RwLock::new(config.ds_core.model_types.clone()),
             model_registry: tokio::sync::RwLock::new(model_registry),
             model_aliases: tokio::sync::RwLock::new(config.ds_core.model_aliases.clone()),
@@ -109,6 +115,19 @@ impl OpenAIAdapter {
         request_id: &str,
     ) -> Result<ChatResult<ChatOutput>, OpenAIAdapterError> {
         log::debug!(target: "adapter", "req={} 适配器开始处理: model={}, stream={}", request_id, req.model, req.stream);
+
+        // Gemini 模型路由：不经过 ds_core，直接走 Gemini Web API
+        if crate::gemini_adapter::types::is_gemini_model(&req.model) {
+            log::info!(
+                target: "adapter",
+                "req={} 路由到 Gemini: model={}", request_id, req.model
+            );
+            return self
+                .gemini_adapter
+                .chat_completions(req, request_id)
+                .await;
+        }
+
         use crate::openai_adapter::types::{
             FunctionCallOption, NamedFunction, NamedToolChoice, Tool, ToolChoice,
         };

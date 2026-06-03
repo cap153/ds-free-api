@@ -2,6 +2,7 @@
 //!
 //! 基于 DeepSeek model_types + model_aliases 静态生成 OpenAI /models 响应。
 
+use crate::gemini_adapter::types::{self as gemini_types, GeminiModelConfig};
 use crate::openai_adapter::types::{OpenAIModel, OpenAIModelList};
 
 const MODEL_CREATED: u64 = 1_090_108_800;
@@ -31,6 +32,11 @@ pub fn list(
             let output = max_output_tokens.get(i).copied();
             data.push(make_model(alias, input, output));
         }
+    }
+
+    // 添加 Gemini 免费模型
+    for gm in gemini_types::GEMINI_MODELS {
+        data.push(make_gemini_model(gm));
     }
 
     OpenAIModelList {
@@ -71,7 +77,32 @@ pub fn get(
         }
     }
 
+    // 查 Gemini 模型
+    if let Some(gm) = gemini_types::GEMINI_MODELS
+        .iter()
+        .find(|m| id.eq_ignore_ascii_case(m.name))
+    {
+        return Some(make_gemini_model(gm));
+    }
+
     None
+}
+
+/// 构建 Gemini 模型对象
+fn make_gemini_model(cfg: &GeminiModelConfig) -> OpenAIModel {
+    OpenAIModel {
+        id: cfg.name.to_string(),
+        object: "model",
+        created: 1_090_108_800,
+        owned_by: "google",
+        max_input_tokens: Some(1_000_000),
+        max_output_tokens: Some(32_768),
+        context_length: Some(1_000_000),
+        context_window: Some(1_000_000),
+        max_context_length: Some(1_000_000),
+        max_tokens: Some(32_768),
+        max_completion_tokens: Some(32_768),
+    }
 }
 
 fn make_model(id: &str, input: Option<u32>, output: Option<u32>) -> OpenAIModel {

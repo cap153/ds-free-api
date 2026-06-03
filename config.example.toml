@@ -10,6 +10,24 @@ port = 22217
 # key = "sk-test"
 # description = "开发测试"
 
+# ============================================================================
+# Gemini 免费模型（零配置，即开即用）
+#
+# 当前项目内置了 Google Gemini Web API 适配器，以下模型无需任何账号、
+# Cookie 或配置，开箱即用：
+#
+#   gemini-3.5-flash         — 快速通用模型
+#   gemini-3.5-flash-thinking — 深度思考模型（超长输出 ~20k 字符）
+#
+# 使用方式：直接通过 OpenAI 或 Anthropic 兼容接口请求即可，例如：
+#   curl http://localhost:22217/v1/chat/completions \
+#     -d '{"model": "gemini-3.5-flash", "messages": [{"role": "user", "content": "Hello"}]}'
+#
+# Gemini 适配器自动继承下方 proxy 设置（若有）。
+# 无需在本配置文件中添加任何 Gemini 相关字段。
+# ============================================================================
+
+
 [ds_core]
 # 账号池（[[ds_core.accounts]]）
 # 邮箱登录示例

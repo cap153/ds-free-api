@@ -233,8 +233,13 @@ async fn health() -> Json<serde_json::Value> {
     }))
 }
 
-/// API Key 鉴权中间件（从 api_keys.json 校验 Bearer token）
+/// API Key 鉴权中间件（未配置 API Key 时放行全部请求）
 async fn api_key_middleware(req: Request, next: Next, store: Arc<store::StoreManager>) -> Response {
+    // 未配置任何 API Key → 开放访问
+    if store.api_keys_empty().await {
+        return next.run(req).await;
+    }
+
     let token = extract_bearer_token(&req);
     let valid = match token {
         Some(t) => store.is_valid_api_key(t).await,

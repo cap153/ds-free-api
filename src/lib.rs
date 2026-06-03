@@ -1,5 +1,6 @@
 pub mod anthropic_compat;
 pub mod config;
+pub mod gemini_adapter;
 pub mod openai_adapter;
 pub mod server;
 

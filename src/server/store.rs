@@ -156,6 +156,11 @@ impl StoreManager {
         Ok(())
     }
 
+    /// 检查是否未配置任何 API Key
+    pub async fn api_keys_empty(&self) -> bool {
+        self.config.read().await.api_keys.is_empty()
+    }
+
     /// 查找 API Key 是否有效
     pub async fn is_valid_api_key(&self, key: &str) -> bool {
         let guard = self.config.read().await;
